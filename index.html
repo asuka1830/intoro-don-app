@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="イントロドン" />
+  <meta name="theme-color" content="#0b0d17" />
+  <title>ボカロ＆アニソン イントロドン</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0d17'/><text x='50' y='68' font-size='56' text-anchor='middle'>🎵</text></svg>" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="logo-wrap">
+        <span class="logo-icon">🎧</span>
+        <div>
+          <h1 class="app-title">INTRO DON</h1>
+          <p class="app-subtitle">ボカロ＆アニソン 飲み会クイズ</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-sound-toggle" class="icon-btn" title="効果音 ON/OFF">🔊</button>
+        <button id="btn-home" class="icon-btn hidden" title="トップへ戻る">🏠</button>
+      </div>
+    </header>
+
+    <!-- ========== 1. 設定画面 ========== -->
+    <main id="screen-setup" class="screen active">
+      <!-- モード切替タブ -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="db">
+          <span class="tab-title">🎬 定番イントロドン</span>
+          <span class="tab-desc">DB曲・YouTube頭出し</span>
+        </button>
+        <button class="mode-tab" data-mode="itunes">
+          <span class="tab-title">🔍 ネット検索 曲当て</span>
+          <span class="tab-desc">iTunes・広告ゼロ・無限</span>
+        </button>
+      </div>
+
+      <!-- モードA：DB（定番イントロドン）設定 -->
+      <section id="panel-db" class="mode-panel active">
+        <div id="db-status-banner" class="status-banner loading">
+          データベースから曲を読み込み中...
+        </div>
+
+        <div class="card">
+          <label class="section-label">ジャンル</label>
+          <div id="db-genre-chips" class="chip-group">
+            <button class="chip active" data-genre="all">すべて</button>
+            <button class="chip" data-genre="vocaloid">ボカロ</button>
+            <button class="chip" data-genre="anison">アニソン</button>
+          </div>
+
+          <label class="section-label">年代（複数選択OK）</label>
+          <div id="db-era-chips" class="chip-group">
+            <button class="chip active" data-era="2007-2011">2007〜11</button>
+            <button class="chip active" data-era="2012-2015">2012〜15</button>
+            <button class="chip active" data-era="2016-2019">2016〜19</button>
+            <button class="chip active" data-era="2020-2026">2020〜26</button>
+          </div>
+
+          <label class="section-label">難易度</label>
+          <div id="db-diff-chips" class="chip-group">
+            <button class="chip active" data-diff="all">すべて</button>
+            <button class="chip" data-diff="classic">定番のみ</button>
+            <button class="chip" data-diff="standard">中級</button>
+            <button class="chip" data-diff="maniac">マニアック</button>
+          </div>
+
+          <div class="match-count-row">
+            <span>対象曲数</span>
+            <strong id="db-match-count">0 曲</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- モードB：iTunes ネット検索設定 -->
+      <section id="panel-itunes" class="mode-panel">
+        <div class="card">
+          <label class="section-label" for="itunes-keyword">キーワード検索（作品名・アーティスト・ジャンル）</label>
+          <div class="search-row">
+            <input id="itunes-keyword" type="text" placeholder="例：呪術廻戦、初音ミク、アニソン" autocomplete="off" />
+            <button id="btn-itunes-search" class="btn-secondary">検索</button>
+          </div>
+
+          <label class="section-label">ワンタップ プリセット</label>
+          <div id="itunes-presets" class="chip-group presets">
+            <button class="chip" data-term="アニメ 主題歌">アニソン定番</button>
+            <button class="chip" data-term="初音ミク ボカロ">ボカロ定番</button>
+            <button class="chip" data-term="2000年代 アニソン">2000sアニソン</button>
+            <button class="chip" data-term="2010年代 アニソン">2010sアニソン</button>
+            <button class="chip" data-term="DECO*27">DECO*27</button>
+            <button class="chip" data-term="ピノキオピー">ピノキオピー</button>
+            <button class="chip" data-term="YOASOBI">YOASOBI</button>
+            <button class="chip" data-term="Ado">Ado</button>
+            <button class="chip" data-term="米津玄師">米津玄師</button>
+            <button class="chip" data-term="Mrs. GREEN APPLE">ミセス</button>
+          </div>
+
+          <div class="filter-row">
+            <label class="toggle-label">
+              <input id="chk-clean-filter" type="checkbox" checked />
+              <span>カラオケ・Off Vocal・TVサイズを除外</span>
+            </label>
+          </div>
+
+          <div class="era-range-row">
+            <label class="section-label">年代で絞る（任意）</label>
+            <div class="select-pair">
+              <select id="itunes-year-min">
+                <option value="0">指定なし</option>
+                <option value="1990">1990年〜</option>
+                <option value="2000">2000年〜</option>
+                <option value="2007">2007年〜</option>
+                <option value="2010">2010年〜</option>
+                <option value="2015">2015年〜</option>
+                <option value="2020">2020年〜</option>
+              </select>
+              <span>〜</span>
+              <select id="itunes-year-max">
+                <option value="9999">指定なし</option>
+                <option value="2009">〜2009年</option>
+                <option value="2014">〜2014年</option>
+                <option value="2019">〜2019年</option>
+                <option value="2026">〜2026年</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="itunes-status" class="itunes-status">
+            プリセットを押すか、キーワードで検索してください。
+          </div>
+        </div>
+      </section>
+
+      <!-- 共通ルール設定 -->
+      <section class="card">
+        <div class="rule-grid">
+          <div>
+            <label class="section-label">問題数</label>
+            <div id="q-count-chips" class="chip-group compact">
+              <button class="chip" data-val="5">5問</button>
+              <button class="chip active" data-val="10">10問</button>
+              <button class="chip" data-val="20">20問</button>
+            </div>
+          </div>
+          <div>
+            <label class="section-label">再生秒数</label>
+            <div id="play-sec-chips" class="chip-group compact">
+              <button class="chip" data-val="3">3秒</button>
+              <button class="chip active" data-val="5">5秒</button>
+              <button class="chip" data-val="8">8秒</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <label class="toggle-label">
+            <input id="chk-auto-choices" type="checkbox" checked />
+            <span>再生終了後に4択を自動表示する（OFFで手動表示）</span>
+          </label>
+        </div>
+      </section>
+
+      <button id="btn-start-quiz" class="btn-primary btn-start" disabled>
+        スタート！
+      </button>
+    </main>
+
+    <!-- ========== 2. クイズ画面 ========== -->
+    <main id="screen-quiz" class="screen">
+      <div class="quiz-topbar">
+        <span id="quiz-progress" class="badge">Q 1 / 10</span>
+        <span id="quiz-source-badge" class="badge subtle">YouTube</span>
+        <span id="quiz-score" class="badge accent">正解 0</span>
+      </div>
+
+      <!-- メディアエリア（YouTube / iTunesジャケット切替） -->
+      <div class="stage-card">
+        <!-- YouTubeコンテナ -->
+        <div id="yt-stage" class="media-stage hidden">
+          <div id="yt-player"></div>
+          <div id="yt-cover" class="media-cover">
+            <div class="eq-bars" id="yt-eq">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <p id="yt-cover-text" class="cover-text">再生ボタンを押してスタート</p>
+          </div>
+        </div>
+
+        <!-- iTunesジャケットコンテナ -->
+        <div id="itunes-stage" class="media-stage hidden">
+          <img id="itunes-artwork" class="artwork-img blurred" alt="ジャケット画像" />
+          <div id="itunes-cover" class="media-cover transparent">
+            <div class="eq-bars" id="itunes-eq">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <p id="itunes-cover-text" class="cover-text">再生ボタンを押してスタート</p>
+          </div>
+        </div>
+
+        <!-- 進行バー -->
+        <div class="progress-track">
+          <div id="play-progress-bar" class="progress-fill"></div>
+        </div>
+
+        <!-- 再生コントロール -->
+        <div class="controls-row">
+          <button id="btn-play" class="btn-control primary">▶ イントロ再生</button>
+          <button id="btn-extend" class="btn-control" disabled>＋3秒延長</button>
+          <button id="btn-skip" class="btn-control ghost">スキップ</button>
+        </div>
+      </div>
+
+      <!-- 4択エリア -->
+      <div id="choices-gate" class="choices-gate hidden">
+        <button id="btn-show-choices" class="btn-secondary full">4択を表示する</button>
+      </div>
+
+      <div id="choices-grid" class="choices-grid hidden"></div>
+
+      <!-- 回答後パネル -->
+      <div id="answer-panel" class="answer-panel hidden">
+        <div id="answer-verdict" class="verdict"></div>
+        <div class="answer-meta">
+          <h2 id="answer-title"></h2>
+          <p id="answer-artist"></p>
+          <p id="answer-sub"></p>
+        </div>
+        <div class="answer-actions">
+          <button id="btn-listen-more" class="btn-secondary">🎵 続きを聴く</button>
+          <button id="btn-next" class="btn-primary">次の問題へ →</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========== 3. リザルト画面 ========== -->
+    <main id="screen-result" class="screen">
+      <div class="card result-hero">
+        <p class="result-label">FINAL SCORE</p>
+        <div class="result-score-wrap">
+          <span id="result-score" class="result-score">0</span>
+          <span id="result-total" class="result-total">/ 10</span>
+        </div>
+        <p id="result-comment" class="result-comment"></p>
+      </div>
+
+      <div class="card">
+        <label class="section-label">出題リスト振り返り</label>
+        <ul id="result-history" class="history-list"></ul>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-retry" class="btn-primary">同じ設定でもう1回</button>
+        <button id="btn-back-setup" class="btn-secondary">設定画面へ戻る</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- iTunes再生用Audio要素 -->
+  <audio id="itunes-audio" preload="none" playsinline></audio>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
