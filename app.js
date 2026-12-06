@@ -219,7 +219,7 @@ async function loadDbSongs() {
 }
 
 function rebuildGenreChips() {
-  const labelMap = { vocaloid: 'ボカロ', anison: 'アニソン', jpop: 'J-POP' };
+  const labelMap = { vocaloid: 'ボカロ', anison: 'アニソン',loudrock: 'ラウドロック', jpop: 'J-POP' };
   const genres = Array.from(new Set(state.dbSongs.map((s) => s.genre).filter(Boolean)));
   const container = $('db-genre-chips');
   container.innerHTML = '';
