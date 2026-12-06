@@ -716,3 +716,13 @@ html, body {
   overflow-y: auto;
   padding-right: 4px;
 }
+/* 回答前はジャケット・映像を完全に隠す（ぼかし透け防止） */
+.media-cover,
+.media-cover.transparent {
+  background: #1e2230 !important;
+  backdrop-filter: none !important;
+}
+
+.artwork-img.blurred {
+  opacity: 0 !important;
+}
