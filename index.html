@@ -7,8 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="イントロドン" />
   <meta name="theme-color" content="#0b0d17" />
-  <title>ボカロ＆アニソン イントロドン</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0d17'/><text x='50' y='68' font-size='56' text-anchor='middle'>🎵</text></svg>" />
+  <title>ボカロ・アニソン・ラウドロック イントロドン</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
   <link rel="stylesheet" href="./style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -20,7 +22,7 @@
         <span class="logo-icon">🎧</span>
         <div>
           <h1 class="app-title">INTRO DON</h1>
-          <p class="app-subtitle">ボカロ＆アニソン 飲み会クイズ</p>
+          <p class="app-subtitle">ボカロ・アニソン・ラウド 飲み会クイズ</p>
         </div>
       </div>
       <div class="header-actions">
@@ -55,10 +57,18 @@
             <button class="chip active" data-genre="all">すべて</button>
             <button class="chip" data-genre="vocaloid">ボカロ</button>
             <button class="chip" data-genre="anison">アニソン</button>
+            <button class="chip" data-genre="loudrock">ラウドロック</button>
+          </div>
+
+          <!-- ラウドロック選択時のみ表示されるアーティスト絞り込み -->
+          <div id="db-artist-section" class="hidden">
+            <label class="section-label">アーティスト（複数選択OK）</label>
+            <div id="db-artist-chips" class="chip-group artist-chip-scroll"></div>
           </div>
 
           <label class="section-label">年代（複数選択OK）</label>
           <div id="db-era-chips" class="chip-group">
+            <button class="chip active" data-era="1980-2006">〜2006</button>
             <button class="chip active" data-era="2007-2011">2007〜11</button>
             <button class="chip active" data-era="2012-2015">2012〜15</button>
             <button class="chip active" data-era="2016-2019">2016〜19</button>
@@ -85,7 +95,7 @@
         <div class="card">
           <label class="section-label" for="itunes-keyword">キーワード検索（作品名・アーティスト・ジャンル）</label>
           <div class="search-row">
-            <input id="itunes-keyword" type="text" placeholder="例：呪術廻戦、初音ミク、アニソン" autocomplete="off" />
+            <input id="itunes-keyword" type="text" placeholder="例：呪術廻戦、初音ミク、SiM" autocomplete="off" />
             <button id="btn-itunes-search" class="btn-secondary">検索</button>
           </div>
 
@@ -93,14 +103,15 @@
           <div id="itunes-presets" class="chip-group presets">
             <button class="chip" data-term="アニメ 主題歌">アニソン定番</button>
             <button class="chip" data-term="初音ミク ボカロ">ボカロ定番</button>
+            <button class="chip" data-term="Fear, and Loathing in Las Vegas">ベガス</button>
+            <button class="chip" data-term="ROTTENGRAFFTY">ロットン</button>
+            <button class="chip" data-term="SiM coldrain Crossfaith">邦ラウド</button>
             <button class="chip" data-term="2000年代 アニソン">2000sアニソン</button>
             <button class="chip" data-term="2010年代 アニソン">2010sアニソン</button>
             <button class="chip" data-term="DECO*27">DECO*27</button>
-            <button class="chip" data-term="ピノキオピー">ピノキオピー</button>
             <button class="chip" data-term="YOASOBI">YOASOBI</button>
             <button class="chip" data-term="Ado">Ado</button>
             <button class="chip" data-term="米津玄師">米津玄師</button>
-            <button class="chip" data-term="Mrs. GREEN APPLE">ミセス</button>
           </div>
 
           <div class="filter-row">
