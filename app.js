@@ -1,5 +1,5 @@
 // =========================================================
-// 1. Supabase 接続設定（ここだけ書き換えてください）
+// 1. Supabase 接続設定
 // =========================================================
 const SUPABASE_URL = 'https://utgjevcsnbkwlbiycrjj.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0Z2pldmNzbmJrd2xiaXljcmpqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjA4NzUsImV4cCI6MjExMTYzNjg3NX0.v9jSkZCFgBxcmp6VnydquTPplX6ZsT_QTXQ19jS8cmY';
@@ -30,7 +30,8 @@ const state = {
 
   // 設定値
   selectedGenre: 'all',
-  selectedEras: new Set(['2007-2011', '2012-2015', '2016-2019', '2020-2026']),
+  selectedArtists: new Set(), // 空なら「すべて」（ラウドロック選択時のみ有効）
+  selectedEras: new Set(['1980-2006', '2007-2011', '2012-2015', '2016-2019', '2020-2026']),
   selectedDiff: 'all',
   questionCount: 10,
   basePlaySec: 5,
@@ -169,6 +170,7 @@ async function loadDbSongs() {
     banner.className = 'status-banner warn';
     banner.textContent = `Supabase未設定のためテスト曲（${FALLBACK_SONGS.length}曲）で動作中`;
     rebuildGenreChips();
+    updateArtistFilterUI();
     updateDbMatchCount();
     return;
   }
@@ -215,11 +217,12 @@ async function loadDbSongs() {
   }
 
   rebuildGenreChips();
+  updateArtistFilterUI();
   updateDbMatchCount();
 }
 
 function rebuildGenreChips() {
-  const labelMap = { vocaloid: 'ボカロ', anison: 'アニソン',loudrock: 'ラウドロック', jpop: 'J-POP' };
+  const labelMap = { vocaloid: 'ボカロ', anison: 'アニソン', loudrock: 'ラウドロック', jpop: 'J-POP' };
   const genres = Array.from(new Set(state.dbSongs.map((s) => s.genre).filter(Boolean)));
   const container = $('db-genre-chips');
   container.innerHTML = '';
@@ -239,9 +242,56 @@ function rebuildGenreChips() {
   });
 }
 
+// ラウドロック選択時のみ表示されるアーティスト絞り込みUI
+function updateArtistFilterUI() {
+  const section = $('db-artist-section');
+  const container = $('db-artist-chips');
+  if (!section || !container) return;
+
+  if (state.selectedGenre !== 'loudrock') {
+    section.classList.add('hidden');
+    state.selectedArtists.clear();
+    return;
+  }
+
+  const counts = {};
+  state.dbSongs
+    .filter((s) => s.genre === 'loudrock')
+    .forEach((s) => {
+      const name = String(s.artist || '').trim();
+      if (name) counts[name] = (counts[name] || 0) + 1;
+    });
+
+  const sortedArtists = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  container.innerHTML = '';
+
+  const allBtn = document.createElement('button');
+  allBtn.className = `chip ${state.selectedArtists.size === 0 ? 'active' : ''}`;
+  allBtn.dataset.artist = '__all__';
+  allBtn.textContent = 'すべて';
+  container.appendChild(allBtn);
+
+  sortedArtists.forEach(([artist, cnt]) => {
+    const btn = document.createElement('button');
+    btn.className = `chip ${state.selectedArtists.has(artist) ? 'active' : ''}`;
+    btn.dataset.artist = artist;
+    btn.textContent = `${artist} (${cnt})`;
+    container.appendChild(btn);
+  });
+
+  section.classList.remove('hidden');
+}
+
 function getFilteredDbSongs() {
   return state.dbSongs.filter((song) => {
     if (state.selectedGenre !== 'all' && song.genre !== state.selectedGenre) return false;
+    if (
+      state.selectedGenre === 'loudrock' &&
+      state.selectedArtists.size > 0 &&
+      !state.selectedArtists.has(String(song.artist || '').trim())
+    ) {
+      return false;
+    }
     if (state.selectedDiff !== 'all' && song.difficulty !== state.selectedDiff) return false;
 
     if (state.selectedEras.size > 0) {
@@ -254,8 +304,8 @@ function getFilteredDbSongs() {
           break;
         }
       }
-      // 2006年以前（懐かしアニソン等）は年代全選択時に含める
-      if (!eraMatch && !(state.selectedEras.size === 4 && y < 2007)) {
+      // 年代全選択時は、1979年以前や年未設定(0)の曲もすべて含める
+      if (!eraMatch && !(state.selectedEras.size === 5 && (y === 0 || y < 1980))) {
         return false;
       }
     }
@@ -290,7 +340,6 @@ async function searchItunes(term) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
     } catch {
-      // ローカル単体起動時用の直接取得フォールバック
       const directUrl =
         `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}` +
         `&country=JP&media=music&entity=song&lang=ja_jp&limit=150`;
@@ -409,9 +458,19 @@ function buildChoices(correctSong) {
   const allPool = state.mode === 'db' ? state.dbSongs : state.itunesFilteredSongs;
   const candidates = allPool.filter((s) => s.id !== correctSong.id && s.title !== correctSong.title);
 
-  // 同ジャンルかつ年代が近い曲を優先してダミーを作成（年代バレ防止）
-  const sameGenre = candidates.filter((s) => s.genre === correctSong.genre);
-  const baseList = sameGenre.length >= 3 ? sameGenre : candidates;
+  // ラウドロックで特定バンド縛り中は、同バンド内の曲から優先してダミーを作成
+  let baseList = candidates;
+  if (state.mode === 'db' && state.selectedGenre === 'loudrock' && state.selectedArtists.size > 0) {
+    const sameArtist = candidates.filter((s) => state.selectedArtists.has(String(s.artist || '').trim()));
+    if (sameArtist.length >= 3) {
+      baseList = sameArtist;
+    }
+  }
+
+  if (baseList === candidates) {
+    const sameGenre = candidates.filter((s) => s.genre === correctSong.genre);
+    baseList = sameGenre.length >= 3 ? sameGenre : candidates;
+  }
 
   const scored = baseList.map((s) => ({
     song: s,
@@ -748,9 +807,30 @@ function bindEvents() {
     const btn = e.target.closest('.chip');
     if (!btn) return;
     state.selectedGenre = btn.dataset.genre;
+    state.selectedArtists.clear();
     $('db-genre-chips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+    updateArtistFilterUI();
     updateDbMatchCount();
   });
+
+  // DBアーティスト選択（ラウドロック専用・複数選択）
+  const artistChipsEl = $('db-artist-chips');
+  if (artistChipsEl) {
+    artistChipsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      const artist = btn.dataset.artist;
+      if (artist === '__all__') {
+        state.selectedArtists.clear();
+      } else if (state.selectedArtists.has(artist)) {
+        state.selectedArtists.delete(artist);
+      } else {
+        state.selectedArtists.add(artist);
+      }
+      updateArtistFilterUI();
+      updateDbMatchCount();
+    });
+  }
 
   // DB年代（複数選択）
   $('db-era-chips').addEventListener('click', (e) => {
