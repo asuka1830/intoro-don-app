@@ -112,8 +112,13 @@ function playSe(type) {
 // =========================================================
 window.onYouTubeIframeAPIReady = function () {
   state.ytReady = true;
-  initYtPlayer();
 };
+
+// キャッシュ等でAPIが先に読み込み済みだった場合の保険
+if (window.YT && window.YT.Player) {
+  state.ytReady = true;
+}
+
 
 function initYtPlayer() {
   if (state.ytPlayer || !window.YT || !window.YT.Player) return;
